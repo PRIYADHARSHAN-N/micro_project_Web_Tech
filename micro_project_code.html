@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Simple Job Board Aggregator</title>
+  <style>
+    body { font-family:sans-serif; margin:0; background:#eef1f5; }
+    header { background:blue; color:white; padding:15px; text-align:center; }
+    .container { max-width:900px; margin:30px auto; padding:20px; background:white; border-radius:10px; }
+    .filters { display:flex; flex-wrap:wrap; gap:15px; margin-bottom:25px; }
+    .radio-group { display:flex; gap:8px; align-items:center; }
+    .job-list { display:grid; gap:15px; }
+    .job-card { background:#f8fafc; padding:15px; border-radius:8px; border:1px solid #ddd; display:flex; justify-content:space-between; }
+    .company-btn { background:#2e61bf; color:white; padding:6px 13px; border:none; border-radius:5px; cursor:pointer; }
+    .modal { display:none; position:fixed; top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.4); justify-content:center; align-items:center; }
+    .modal-content { background:#fff;padding:25px;border-radius:10px;min-width:250px; }
+    .close-btn { float:right; cursor:pointer; color:#444; }
+    @media(max-width:600px){ .container{padding:5px;}.job-card{flex-direction:column;} }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Job Board Aggregator</h1>
+    <p>Find jobs by location, company, and job title using radio buttons!</p>
+  </header>
+  <div class="container">
+
+    <div class="filters">
+      <!-- Job Title Filter -->
+      <label><b>Job Title:</b>
+        <span class="radio-group" id="jobRadio"></span>
+      </label>
+      <!-- Location Filter -->
+      <label><b>Location:</b>
+        <span class="radio-group" id="locRadio"></span>
+      </label><br>
+      <!-- Company Filter -->
+      <label><b>Company:</b>
+        <span class="radio-group" id="compRadio"></span>
+      </label>
+      <!-- Job Type Filter (dropdown for variety) -->
+      <select id="type">
+        <option value="">All Types</option>
+        <option>Full-time</option>
+        <option>Part-time</option>
+        <option>Contract</option>
+        <option>Remote</option>
+      </select>
+      <button onclick="filterJobs()">Apply</button>
+      <button onclick="resetFilters()">Reset</button>
+    </div>
+
+    <div id="jobs" class="job-list"></div>
+  </div>
+
+  <div id="modal" class="modal">
+    <div class="modal-content">
+      <span class="close-btn" onclick="closeModal()">&times;</span>
+      <h2 id="modalName"></h2>
+      <p id="modalInfo"></p>
+    </div>
+  </div>
+
+  <script>
+    // ==== Simple Job Data ====
+    const jobs = [
+      { title:"Frontend Developer", company:"Nebula", location:"Bengaluru", type:"Full-time", source:"LinkedIn", skills:"HTML CSS JS", cid:"c1" },
+      { title:"Data Analyst", company:"Atlas", location:"Remote", type:"Remote", source:"Indeed", skills:"Python SQL", cid:"c2" },
+      { title:"UX Designer", company:"Polaris", location:"Hyderabad", type:"Part-time", source:"Glassdoor", skills:"Figma UX", cid:"c3" },
+      { title:"Backend Dev", company:"Orbit", location:"Pune", type:"Contract", source:"LinkedIn", skills:"Node API", cid:"c4" }
+    ];
+    const companies = {
+      c1:{about:"Nebula builds cloud tools for developers."},
+      c2:{about:"Atlas specializes in big data platforms."},
+      c3:{about:"Polaris is a product design studio."},
+      c4:{about:"Orbit delivers mobile-first web apps."}
+    };
+
+    // ==== Build Radio Buttons ====
+    function renderRadios(id, options,labelName) {
+      const group = document.getElementById(id);
+      group.innerHTML = `<label><input type="radio" name="${id}" value="" checked>Any</label> ` +
+        options.map(opt =>
+          `<label><input type="radio" name="${id}" value="${opt}">${opt}</label>`
+        ).join(' ');
+    }
+    // ==== Render Job Cards ====
+    function showJobs(jobList) {
+      const container = document.getElementById('jobs');
+      if (jobList.length === 0) {
+        container.innerHTML = '<p>No jobs found!</p>';
+        return;
+      }
+      container.innerHTML = jobList.map((job,i)=>`
+        <div class="job-card">
+          <div>
+            <h3>${job.title}</h3>
+            <div>${job.company} | ${job.location} | ${job.type}</div>
+            <div><b>Skills:</b> ${job.skills}</div>
+            <div style="color:#587">Source: ${job.source}</div>
+          </div>
+          <button class="company-btn" onclick="showModal('${job.company}','${job.cid}')">Company Info</button>
+        </div>
+      `).join('');
+    }
+
+    // ==== Filter Logic (Radio buttons) ====
+    function filterJobs() {
+      const jobTitle = document.querySelector('input[name="jobRadio"]:checked').value;
+      const loc = document.querySelector('input[name="locRadio"]:checked').value;
+      const comp = document.querySelector('input[name="compRadio"]:checked').value;
+      const type = document.getElementById('type').value;
+
+      const filtered = jobs.filter(j =>
+        (jobTitle === "" || j.title === jobTitle) &&
+        (loc === "" || j.location === loc) &&
+        (comp === "" || j.company === comp) &&
+        (type === "" || j.type === type)
+      );
+      showJobs(filtered);
+    }
+    function resetFilters() {
+      document.querySelector('input[name="jobRadio"][value=""]').checked = true;
+      document.querySelector('input[name="locRadio"][value=""]').checked = true;
+      document.querySelector('input[name="compRadio"][value=""]').checked = true;
+      document.getElementById('type').value = "";
+      showJobs(jobs);
+    }
+
+    // ==== Modal ====
+    function showModal(name, cid){
+      document.getElementById('modal').style.display = "flex";
+      document.getElementById('modalName').textContent = name;
+      document.getElementById('modalInfo').textContent = companies[cid]?.about || "";
+    }
+    function closeModal(){
+      document.getElementById('modal').style.display = "none";
+    }
+
+    // ==== Startup ====
+    window.onload = ()=>{
+      // Get all unique job titles, locations, company names (for radios)
+      const titles = [...new Set(jobs.map(j=>j.title))];
+      const locs = [...new Set(jobs.map(j=>j.location))];
+      const comps = [...new Set(jobs.map(j=>j.company))];
+
+      renderRadios("jobRadio", titles,"Job Title");
+      renderRadios("locRadio", locs,"Location");
+      renderRadios("compRadio", comps,"Company");
+
+      showJobs(jobs);
+    };
+
+    // Bonus: Close modal on outside click
+    window.onclick = e=>{
+      if(e.target.id=="modal") closeModal();
+    };
+  </script>
+</body>
+</html>
